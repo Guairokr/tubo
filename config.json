@@ -62,5 +62,42 @@
   "哈利·波特与魔法石2026"
  ],
  "allowTitles": [],
- "maxEpisodesPerShow": 400
+ "maxEpisodesPerShow": 400,
+ "lives": [
+  {
+   "name": "综合·卫视央视地方",
+   "url": "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u"
+  },
+  {
+   "name": "港台·TVB与国际台",
+   "url": "https://cdn.jsdelivr.net/gh/YueChan/Live@main/GNTV.m3u"
+  },
+  {
+   "name": "港澳台·华视民视TVBS+湖南",
+   "url": "https://cdn.jsdelivr.net/gh/hujingguang/ChinaIPTV@main/cnTV_AutoUpdate.m3u8"
+  },
+  {
+   "name": "体育·NBA 西甲 欧冠",
+   "url": "https://cdn.jsdelivr.net/gh/Guovin/iptv-api@gd/output/result.m3u"
+  },
+  {
+   "name": "国际体育·NBA/西甲/欧冠",
+   "url": "https://iptv-org.github.io/iptv/categories/sports.m3u"
+  }
+ ],
+ "blockChannels": [
+  "Showtime Extreme",
+  "CrimeFlix",
+  "FrightFlix",
+  "Playboy",
+  "Hustler",
+  "Brazzers",
+  "Private",
+  "Redlight",
+  "Babes",
+  "XXX",
+  "成人",
+  "午夜",
+  "情色"
+ ]
 }

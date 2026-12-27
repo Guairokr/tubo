@@ -134,6 +134,33 @@ function make({ sources, getJson }) {
     return groups;
   }
 
+  // 直播源：合并进同一个文件，分组名前加「直播·源名·」
+  async function lives() {
+    const block = (CFG.blockChannels || []).map(x => x.toLowerCase());
+    const out = []; const seen = new Set();
+    for (const l of CFG.lives || []) {
+      let txt; try { const r = await fetch(l.url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('HTTP ' + r.status); txt = await r.text(); }
+      catch (e) { console.error('[tubo] 直播 ' + l.name + '：' + e.message); continue; }
+      const L = txt.split(/\r?\n/); let inf = null, n = 0;
+      for (const raw of L) {
+        const line = raw.trim();
+        if (line.startsWith('#EXTINF')) { inf = line; continue; }
+        if (!inf || !/^https?:\/\//.test(line)) { if (line && !line.startsWith('#')) inf = null; continue; }
+        const name = inf.slice(inf.lastIndexOf(',') + 1).trim();
+        const grp = (/group-title="([^"]*)"/.exec(inf) || [])[1] || '其他';
+        const keep = [/tvg-id="[^"]*"/, /tvg-name="[^"]*"/, /tvg-logo="[^"]*"/].map(r => (r.exec(inf) || [''])[0]).filter(Boolean).join(' ');
+        inf = null;
+        const low = (name + ' ' + grp).toLowerCase();
+        if (block.some(b => low.includes(b)) || seen.has(line)) continue;
+        seen.add(line); n++;
+        const g = ('直播·' + l.name + '·' + grp.replace(/[^\p{L}\p{N}·\-+ ]/gu, '').trim()).replace(/[",]/g, ' ');
+        out.push(`#EXTINF:-1 ${keep} group-title="${g}",${name.replace(/[\r\n]/g, ' ')}`, line);
+      }
+      console.log('[tubo] 直播 ' + l.name + '：' + n + ' 个频道');
+    }
+    return out.length ? out.join('\n') + '\n' : '';
+  }
+
   function render(groups) {
     const q = s => String(s).replace(/[",\r\n]/g, ' ').trim();
     const out = ['#EXTM3U'];
@@ -160,7 +187,7 @@ function make({ sources, getJson }) {
     if (busy) return last; busy = true;
     try {
       const groups = [...await kids(), ...await hot()];
-      const text = render(groups);
+      const text = render(groups) + await lives();
       const lines = (text.match(/#EXTINF/g) || []).length;
       if (lines < +(process.env.TUBO_MIN||200)) throw new Error('只拿到 ' + lines + ' 条，可能源站连不上，保留旧文件');
       fs.mkdirSync(OUT, { recursive: true });
