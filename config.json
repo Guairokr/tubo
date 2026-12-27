@@ -57,6 +57,10 @@
   "小羊肖恩",
   "托马斯和他的朋友们"
  ],
- "blockTitles": [],
- "allowTitles": []
+ "blockTitles": [
+  "反人类暴行",
+  "哈利·波特与魔法石2026"
+ ],
+ "allowTitles": [],
+ "maxEpisodesPerShow": 400
 }

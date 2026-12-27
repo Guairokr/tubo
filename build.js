@@ -76,6 +76,10 @@ function make({ sources, getJson }) {
         }
       }
       items.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+      // 每部动画最多 CAP 集，从前往后取整季，避免列表太长
+      const cap = CFG.maxEpisodesPerShow || 400; let n = 0;
+      for (const it of items) { if (n >= cap) it.eps = []; else { it.eps = it.eps.slice(0, cap - n); n += it.eps.length; } }
+      for (let i = items.length - 1; i >= 0; i--) if (!items[i].eps.length) items.splice(i, 1);
       if (items.length) groups.push({ group: '儿童·' + show, items });
     }
     return groups;
