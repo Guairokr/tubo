@@ -80,7 +80,7 @@ function make({ sources, getJson }) {
       const cap = CFG.maxEpisodesPerShow || 400; let n = 0;
       for (const it of items) { if (n >= cap) it.eps = []; else { it.eps = it.eps.slice(0, cap - n); n += it.eps.length; } }
       for (let i = items.length - 1; i >= 0; i--) if (!items[i].eps.length) items.splice(i, 1);
-      if (items.length) groups.push({ group: '儿童·' + show, items });
+      if (items.length) groups.push({ group: show.replace('和他的朋友们',''), items });
     }
     return groups;
   }
@@ -105,13 +105,13 @@ function make({ sources, getJson }) {
   async function hot() {
     const groups = [], used = new Set();
     const lists = [['电视剧', 'tv', '国产剧', 25], ['电视剧', 'tv', '热门', 15], ['综艺', 'tv', '综艺', 15], ['电影', 'movie', '热门', 40]];
-    const movies = [];
+    const movies = [], dramas = [], shows = [], tw = [];
     for (const [label, type, tag, n] of lists) {
       let titles = []; try { titles = await douban(type, tag, n); } catch (e) { console.error('[tubo] 豆瓣 ' + tag + '：' + e.message); }
       for (const t of titles) {
         if (used.has(norm(t))) continue; used.add(norm(t));
         const it = await find(t); if (!it) continue;
-        if (label === '电影') movies.push(it); else groups.push({ group: label + '·' + it.name, items: [it] });
+        (label === '电影' ? movies : label === '综艺' ? shows : dramas).push(it);
       }
     }
     // 台剧：豆瓣没有单独榜单，取源里今年更新的台湾剧
@@ -125,38 +125,58 @@ function make({ sources, getJson }) {
         for (const v of d.list || []) {
           if (n >= 12 || parseInt(v.vod_year, 10) < yr - 1 || used.has(norm(v.vod_name)) || why('family', v, '台湾剧', true) || SOFT.test(v.vod_name)) continue;
           const eps = episodes(v); if (!eps.length) continue;
-          used.add(norm(v.vod_name)); n++; groups.push({ group: '台剧·' + String(v.vod_name).trim(), items: [{ name: String(v.vod_name).trim(), eps }] });
+          used.add(norm(v.vod_name)); n++; tw.push({ name: String(v.vod_name).trim(), eps });
         }
       }
       if (n) break;
     }
-    if (movies.length) groups.push({ group: '热门电影', items: movies, movie: true });
+    for (const [g, items, movie] of [['热门电视剧', dramas], ['热门综艺', shows], ['台剧', tw], ['热门电影', movies, true]]) if (items.length) groups.push({ group: g, items, movie });
     return groups;
   }
 
-  // 直播源：合并进同一个文件，分组名前加「直播·源名·」
+  // 直播源：合并成一份，按频道类型分组（不按来源）
+  const LIVE_ORDER = ['央视', '卫视', '少儿频道', '体育', 'NBA', '足球', '港澳台', '地方台', '国际体育', '海外'];
+  function liveGroup(name, grp) {
+    const n = name, all = name + ' ' + grp;
+    if (/卡通|动画|少儿|卡酷|炫动|优漫|嘉佳|哈哈|金鹰卡通|Cartoon|Nick|Disney|Boomerang|Baby|Kids/i.test(n)) return '少儿频道';
+    if (/NBA|篮球/i.test(n)) return 'NBA';
+    if (/beIN|Canal\+|Arena Sport|DAZN|LaLiga|La ?Liga|Movistar|Golazo|Sky Sport|Eleven|UEFA|Champions|Premier Sport|Polsat Sport|Sport Klub|Nova Sport|Setanta|Viaplay|足球|欧冠|西甲|英超|Football|Futbol|Fútbol/i.test(n)) return '足球';
+    if (/CCTV-?5|体育|五星|纬来体育|博斯|爱尔达体育|ELTA/i.test(n)) return '体育';
+    if (/^CCTV|CGTN|中央/i.test(n)) return '央视';
+    if (/卫视/.test(n) && !/凤凰|星空|华娱|澳门|香港|台湾|东森|中天|寰宇/.test(n)) return '卫视';
+    if (/TVB|翡翠|明珠|无线|J2|ViuTV|有线|凤凰|华视|民视|TVBS|中视|台视|公视|东森|中天|三立|八大|寰宇|纬来|年代|非凡|壹|澳门|澳视|星空|华娱|龙华|靖天|港台|香港|台湾/.test(all)) return '港澳台';
+    if (/ESPN|TNT|NBC Sports|Fox Sports|Sportsnet|TSN|Sport|Golf|Tennis|F1|Racing|Fight|UFC|WWE/i.test(n)) return '国际体育';
+    if (/[\u4e00-\u9fa5]/.test(n)) return '地方台';
+    return '海外';
+  }
   async function lives() {
     const block = (CFG.blockChannels || []).map(x => x.toLowerCase());
-    const out = []; const seen = new Set();
+    const buckets = new Map(LIVE_ORDER.map(k => [k, []])); const seen = new Set(), names = new Map();
     for (const l of CFG.lives || []) {
       let txt; try { const r = await fetch(l.url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('HTTP ' + r.status); txt = await r.text(); }
       catch (e) { console.error('[tubo] 直播 ' + l.name + '：' + e.message); continue; }
-      const L = txt.split(/\r?\n/); let inf = null, n = 0;
-      for (const raw of L) {
+      let inf = null, n = 0;
+      for (const raw of txt.split(/\r?\n/)) {
         const line = raw.trim();
         if (line.startsWith('#EXTINF')) { inf = line; continue; }
         if (!inf || !/^https?:\/\//.test(line)) { if (line && !line.startsWith('#')) inf = null; continue; }
-        const name = inf.slice(inf.lastIndexOf(',') + 1).trim();
-        const grp = (/group-title="([^"]*)"/.exec(inf) || [])[1] || '其他';
-        const keep = [/tvg-id="[^"]*"/, /tvg-name="[^"]*"/, /tvg-logo="[^"]*"/].map(r => (r.exec(inf) || [''])[0]).filter(Boolean).join(' ');
+        let name = inf.slice(inf.lastIndexOf(',') + 1).trim();
+        const grp = (/group-title="([^"]*)"/.exec(inf) || [])[1] || '';
+        const logo = (/tvg-logo="[^"]*"/.exec(inf) || [''])[0];
         inf = null;
-        const low = (name + ' ' + grp).toLowerCase();
-        if (block.some(b => low.includes(b)) || seen.has(line)) continue;
+        if (block.some(b => (name + ' ' + grp).toLowerCase().includes(b)) || seen.has(line)) continue;
         seen.add(line); n++;
-        const g = ('直播·' + l.name + '·' + grp.replace(/[^\p{L}\p{N}·\-+ ]/gu, '').trim()).replace(/[",]/g, ' ');
-        out.push(`#EXTINF:-1 ${keep} group-title="${g}",${name.replace(/[\r\n]/g, ' ')}`, line);
+        name = name.replace(/\s*\((?:\d{3,4}p|720p|1080p)\)|\s*\[[^\]]*\]|\s+HD$/gi, '').replace(/[\r\n",]/g, ' ').trim() || '未命名';
+        const g = liveGroup(name, grp);
+        const k = g + '|' + name, c = (names.get(k) || 0) + 1; names.set(k, c);
+        buckets.get(g).push({ name: c > 1 ? name + ' 线路' + c : name, url: line, logo });
       }
       console.log('[tubo] 直播 ' + l.name + '：' + n + ' 个频道');
+    }
+    const out = [];
+    for (const [g, list] of buckets) {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+      for (const c of list) out.push(`#EXTINF:-1 ${c.logo} group-title="${g}",${c.name}`.replace('  ', ' '), c.url);
     }
     return out.length ? out.join('\n') + '\n' : '';
   }
