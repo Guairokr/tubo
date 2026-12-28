@@ -135,7 +135,7 @@ function make({ sources, getJson }) {
   }
 
   // 直播源：合并成一份，按频道类型分组（不按来源）
-  const LIVE_ORDER = ['央视', '卫视', '少儿频道', '体育', 'NBA', '足球', '港澳台', '地方台', '国际体育', '海外'];
+  const LIVE_ORDER = ['央视', '卫视', '少儿频道', '体育', 'NBA', '足球', '电影电视剧', '新闻财经', '纪录片', '音乐戏曲', '春晚晚会', '港澳台', '地方台', '国际体育', '海外'];
   function liveGroup(name, grp) {
     const n = name, all = name + ' ' + grp;
     if (/卡通|动画|少儿|卡酷|炫动|优漫|嘉佳|哈哈|金鹰卡通|Cartoon|Nick|Disney|Boomerang|Baby|Kids/i.test(n)) return '少儿频道';
@@ -146,7 +146,14 @@ function make({ sources, getJson }) {
     if (/卫视/.test(n) && !/凤凰|星空|华娱|澳门|香港|台湾|东森|中天|寰宇/.test(n)) return '卫视';
     if (/TVB|翡翠|明珠|无线|J2|ViuTV|有线|凤凰|华视|民视|TVBS|中视|台视|公视|东森|中天|三立|八大|寰宇|纬来|年代|非凡|壹|澳门|澳视|星空|华娱|龙华|靖天|港台|香港|台湾/.test(all)) return '港澳台';
     if (/ESPN|TNT|NBC Sports|Fox Sports|Sportsnet|TSN|Sport|Golf|Tennis|F1|Racing|Fight|UFC|WWE/i.test(n)) return '国际体育';
-    if (/[\u4e00-\u9fa5]/.test(n)) return '地方台';
+    if (/春晚|晚会|跨年/.test(n)) return '春晚晚会';
+    if (/[\u4e00-\u9fa5]/.test(n)) {
+      if (/电影|影院|影视|剧场|院线|大片|武侠|喜剧|动作|经典剧|电视剧/.test(n)) return '电影电视剧';
+      if (/新闻|财经|资讯|证券|股市/.test(n)) return '新闻财经';
+      if (/纪录|纪实|探索|地理|发现/.test(n)) return '纪录片';
+      if (/音乐|戏曲|戏剧|京剧|曲艺|MTV|KTV|歌/.test(n)) return '音乐戏曲';
+      return '地方台';
+    }
     return '海外';
   }
   async function lives() {
